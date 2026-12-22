@@ -350,7 +350,7 @@
     function cardHtml(item, boundaryCard = false) {
       const videos = item.videos.map(videoFigure).join("");
       const comparison = item.comparison
-        ? `<details><summary>查看对齐对比图（上：参考视频，下：代码成片）</summary><img src="${item.comparison}" alt="${item.title} 对比图" loading="lazy" /></details>`
+        ? `<details><summary>查看对齐对比图（上：参考视频，下：代码成片）</summary><img data-src="${item.comparison}" alt="${item.title} 对比图" loading="lazy" /></details>`
         : "";
       const code = item.code
         ? `<details data-src="${item.code}"><summary>查看生成的 scene.js</summary><pre>加载中…</pre></details>`
@@ -385,6 +385,11 @@
     const pendingVideos = [];
     let activeLoads = 0;
     const MAX_LOADS = 3;
+    const MEDIA_VERSION = "20261222b";
+
+    function mediaUrl(path) {
+      return `${path}?v=${MEDIA_VERSION}`;
+    }
 
     function pumpVideoLoads() {
       while (activeLoads < MAX_LOADS && pendingVideos.length) {
@@ -397,10 +402,10 @@
           activeLoads = Math.max(0, activeLoads - 1);
           pumpVideoLoads();
         };
-        video.addEventListener("loadeddata", done);
+        video.addEventListener("loadedmetadata", done);
         video.addEventListener("error", done);
         video.preload = "metadata";
-        video.src = video.dataset.src;
+        video.src = mediaUrl(video.dataset.src);
       }
     }
 
@@ -425,14 +430,14 @@
 
     function waitForVideo(video) {
       enqueueVideo(video);
-      if (video.readyState >= 2) return Promise.resolve();
+      if (video.readyState >= 1) return Promise.resolve();
       return new Promise((resolve) => {
         const done = () => {
-          video.removeEventListener("loadeddata", done);
+          video.removeEventListener("loadedmetadata", done);
           video.removeEventListener("error", done);
           resolve();
         };
-        video.addEventListener("loadeddata", done);
+        video.addEventListener("loadedmetadata", done);
         video.addEventListener("error", done);
       });
     }
@@ -466,7 +471,10 @@
 
     document.body.addEventListener("toggle", async (event) => {
       const details = event.target;
-      if (!(details instanceof HTMLDetailsElement) || !details.open || !details.dataset.src) return;
+      if (!(details instanceof HTMLDetailsElement) || !details.open) return;
+      const img = details.querySelector("img[data-src]");
+      if (img && !img.getAttribute("src")) img.src = img.dataset.src;
+      if (!details.dataset.src) return;
       const pre = details.querySelector("pre");
       if (!pre || pre.dataset.loaded) return;
       try {
