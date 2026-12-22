@@ -1,0 +1,57 @@
+--- final/scene.js
++++ held_out_edit/scene.js
+@@ -8,6 +8,7 @@
+     assembled: 2.70,
+     incandescent: 3.15,
+     launch: 4.08,
++    shedDelay: 0.70,
+     acceleration: 0.19,
+     cooling: 4.82,
+   },
+@@ -432,11 +433,11 @@
+ ${spaceGLSL}
+ uniform sampler2D uSky, uDirect, uSoft1, uSoft2, uSoft3, uSoft4, uSoft5;
+ uniform vec3 uShadow, uCloud, uIce, uGold;
+-uniform float uExposure, uBloom, uZoom, uRoll, uHalo;
++uniform float uExposure, uBloom, uZoom, uRoll, uHalo, uSkyPan;
+ varying vec2 vUv;
+ void main() {
+   vec2 p = (vUv-.5)*uFrame;
+-  vec2 sky = rot(-uRoll)*(p+uFlight*vec2(3.,-6.))/uZoom;
++  vec2 sky = rot(-uRoll)*(p+uSkyPan*vec2(3.,-6.))/uZoom;
+   sky += vec2(10.,16.-7.*smoothstep(20.,110.,sky.x));
+   vec2 st = .5+sky/(uFrame*SKY_OVERSCAN);
+   vec2 blur = vec2(.95)/uFrame;
+@@ -568,7 +569,8 @@
+     uCamera: param(camera.focalLength + camera.dolly),
+     uPhase: param(0), uTime: param(0), uBurn: param(0), uRush: param(0),
+     uTravel: param(0), uCold: param(0), uFlight: param(0), uHalo: param(0),
+-    uZoom: param(1), uRoll: param(0), uSpin: param(swarm.spin), uShutter: param(swarm.shutter),
++    uSkyPan: param(0), uZoom: param(1), uRoll: param(0),
++    uSpin: param(swarm.spin), uShutter: param(swarm.shutter),
+     uGather: param(2.7 * beats.gather / beats.assembled),
+     uVortex: param(2.7 * beats.vortex / beats.assembled),
+     uStep: param(swarm.shutter * 2.7 / beats.assembled),
+@@ -648,7 +650,8 @@
+   const { beats: b, flight, camera, sun } = CONFIG;
+   const { renderer, view, uniforms: u, layers, direct, filters, composite,
+           globe, tail, smooth } = sceneState;
+-  const elapsed = Math.max(0, t - b.launch);
++  const flightTime = t - b.shedDelay;
++  const elapsed = Math.max(0, flightTime - b.launch);
+   const push = smooth(0, camera.pushEnd, t);
+   const gathered = smooth(b.ignition, b.assembled, t);
+   const burning = smooth(b.assembled - .08, b.incandescent, t);
+@@ -657,10 +660,11 @@
+   u.uCamera.value = camera.focalLength + camera.dolly * (1 - push);
+   u.uZoom.value = 1 + camera.skyPush * push + camera.skyDrift * (t / 5);
+   u.uRoll.value = camera.skyRoll * (.7 * push + .3 * t / 5);
++  u.uSkyPan.value = Math.max(0, t - b.launch);
+   u.uFlight.value = elapsed;
+   u.uTravel.value = distanceAt(elapsed, b.acceleration, flight.speed);
+   u.uRush.value = smooth(.01, b.acceleration * 1.38, elapsed);
+-  u.uCold.value = smooth(b.launch + b.acceleration * 2.02, b.cooling, t);
++  u.uCold.value = smooth(b.launch + b.acceleration * 2.02, b.cooling, flightTime);
+   u.uBurn.value = .48 * gathered ** 1.75 + .52 * burning;
+   u.uHalo.value = sun.corona * (.008 * smooth(b.vortex, b.ignition, t)
+     + .33 * gathered + .69 * burning + .146 * smooth(b.incandescent, b.launch, t));

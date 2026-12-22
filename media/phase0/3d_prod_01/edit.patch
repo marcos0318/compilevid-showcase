@@ -1,0 +1,32 @@
+--- final/scene.js
++++ held_out_edit/scene.js
+@@ -638,8 +638,7 @@
+ export function renderAt(t) {
+   const {renderer,camera,scene,target,uniforms,lens,screen,width,height,aspect,focal} = shot;
+   const {camera:cam,beats,ring,slit} = CONFIG;
+-  const travel = ramp(beats.sweep,t);
+-  const dolly = mix(travel,smooth(beats.sweep,t),.19);
++  const dolly = mix(ramp(beats.sweep,t),smooth(beats.sweep,t),.19);
+   const distance = between(cam.distance,dolly);
+   const elevation = between(cam.elevation,dolly)*Math.PI/180;
+   const s = Math.sin(elevation), c = Math.cos(elevation);
+@@ -649,14 +648,16 @@
+   camera.lookAt(0,axis,0);
+   camera.setViewOffset(width,height,width*(.5-x),height*(.5-y),width,height);
+   uniforms.uFocus.value = distance - between(cam.focusZ,smooth(cam.focusPull,t));
+-  uniforms.uTime.value = t;
++  const sweepTime = Math.max(0, t - 0.8);
++  uniforms.uTime.value = sweepTime;
+   uniforms.uBounce.value = smooth(beats.innerBounce,t);
+-  uniforms.uReveal.value = smooth(beats.powder,t);
++  uniforms.uReveal.value = smooth(beats.powder,sweepTime);
+   uniforms.uFlag.value = smooth(beats.flag,t);
+ 
+   // Back-project the two screen-space slit boundaries onto the floor. Both
+   // the porcelain and its surroundings then sample the same moving light.
+-  const accelerated = smooth(beats.accelerate,t);
++  const travel = ramp(beats.sweep,sweepTime);
++  const accelerated = smooth(beats.accelerate,sweepTime);
+   const sweep = mix(1-Math.pow(1-travel,1.26),accelerated,.17);
+   const intercept = between(slit.edge,sweep);
+   const slope = between(slit.slope,mix(travel,accelerated,.42));

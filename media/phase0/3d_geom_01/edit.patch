@@ -1,0 +1,83 @@
+--- final/scene.js
++++ held_out_edit/scene.js
+@@ -6,6 +6,7 @@
+     easeIn: 0.12, easeOut: 0.58, settle: 5.0
+   },
+   timing: {
++    irisDelay: 0.6,
+     // [time, aperture travel, velocity in fractions of travel per second]
+     aperture: [
+       [0, 0, 0], [0.45, 0.029, 0.119], [1.36, 0.207, 0.244],
+@@ -31,7 +32,7 @@
+     brass: [1.0, 0.535, 0.135], champagne: [1.0, 0.711, 0.284],
+     steel: [0.76, 0.78, 0.91], gunmetal: [0.180, 0.169, 0.193],
+     cyan: [0.002, 0.85, 1.0], blue: [0.001, 0.23, 0.53],
+-    pearl: [0.81, 1.0, 1.0]
++    coreGlow: [1.0, 0.095, 0.003], pearl: [1.0, 0.13, 0.012]
+   },
+   exposure: 1.0, seed: 57193
+ };
+@@ -87,7 +88,7 @@
+ 
+ const COMMON = /* glsl */`
+   uniform sampler2D grain;
+-  uniform vec3 brass, champagne, steel, gunmetal, cyan, blue, pearl;
++  uniform vec3 brass, champagne, steel, gunmetal, cyan, blue, coreGlow, pearl;
+   uniform float clearance, travel, firstLight, glassLight, flare;
+   varying vec3 world;
+   float sq(float x) { return x*x; }
+@@ -344,7 +345,7 @@
+ 
+     // Dark gaps between the reflected rings keep the core legible in bloom.
+     vec3 c = vec3(.002,.003,.005) + blue*.009*bell((r-.76)/.14);
+-    c += blue*(.099*clearGlass*(.67+.62*side)+.43*bell(r/.217));
++    c += blue*.099*clearGlass*(.67+.62*side) + coreGlow*.43*bell(r/.217);
+     c += cyan*(inner*(.015+1.02*diagonal)+second*(.048+.40*diagonal)
+               +third*(.012+.076*side+.32*arc+.023*diagonal)
+               +fourth*(.009+.127*side+.043*arc)
+@@ -355,7 +356,7 @@
+     c += cyan*1.62*focus*bell((u-rings[4])/.014);
+     c += cyan*fourth*caustic*(.08+.25*max(d.x,0.));
+     c += cyan*third*.17*spot(d,vec2(.969,-.247),60.);
+-    c += cyan*(.99*bell(r/.108)+.063*bell(r/.19));
++    c += coreGlow*(.99*bell(r/.108)+.063*bell(r/.19));
+     c *= 1.+.21*glass+.17*dust;
+     float core = hotRadius*(.68+.32*smoothstep(.045,.24,clearance));
+     vec2 source = rot(p,.68);
+@@ -404,7 +405,7 @@
+ `;
+ const FINISH = /* glsl */`
+   uniform sampler2D source, bloom, grain;
+-  uniform vec3 cyan, blue;
++  uniform vec3 cyan, blue, coreGlow;
+   uniform vec2 axisOffset;
+   uniform float flare, firstLight, fieldHeight, aspect, clearance;
+   varying vec2 tex;
+@@ -416,7 +417,7 @@
+     vec3 haze = texture2D(bloom,tex).rgb;
+     c += .081*haze*smoothstep(.025,.60,max(haze.r,haze.g));
+     float port = min(1.,clearance*11.);
+-    c += cyan*.098*bell(r/.19)*firstLight*port;
++    c += coreGlow*.098*bell(r/.19)*firstLight*port;
+     float y = p.y-.006;
+     float stripe = bell(y/.021)*.018+bell(y/.095)*.037+bell(y/.175)*.016;
+     float ghost = bell((p.x+1.0)/.38);
+@@ -691,7 +692,8 @@
+ 
+ export function renderAt(t) {
+   const {timing, iris, lighting, camera:track} = CONFIG;
+-  const travel = opening(t);
++  const irisTime = t - timing.irisDelay;
++  const travel = opening(irisTime);
+   // Advance the cam early while preserving the stationary start and stop.
+   const phase = 3*travel/(1+2*travel);
+   const lead = iris.camLead*Math.sin(Math.PI*phase);
+@@ -711,7 +713,7 @@
+   uniforms.sweep.value = radians(iris.azimuth + iris.sweep*travel + lead);
+   uniforms.keyDir.value.set(Math.cos(key), Math.sin(key));
+   uniforms.stripDir.value.set(Math.cos(strip), Math.sin(strip));
+-  uniforms.firstLight.value = smoothRange(timing.firstLight,t);
++  uniforms.firstLight.value = smoothRange(timing.firstLight,irisTime);
+   uniforms.glassLight.value = smoothRange(timing.glassReflection,t);
+   uniforms.flare.value = smoothRange(timing.grazingFlare,t);
+   composite();

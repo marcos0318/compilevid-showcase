@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CompileVid 样例展示</title>
+  <meta name="description" content="CompileVid Phase 0 与边界探测样例：参考视频、纯代码成片、对照实验和局部编辑。" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c1017;
+      --card: #141a24;
+      --line: #283244;
+      --accent: #7ce3cf;
+      --gold: #ffd180;
+      --text: #edf2fa;
+      --muted: #9fb0c7;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.6 "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+    a { color: var(--accent); }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 24px; }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    .lead { margin: 0; color: var(--muted); max-width: 860px; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 18px 0 8px;
+    }
+    nav a {
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: #1a2330;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.88rem;
+    }
+    nav a:hover { border-color: var(--accent); }
+    .intro, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 22px;
+    }
+    .intro h2, .section-title { margin: 0 0 8px; font-size: 1.2rem; }
+    .section-title { margin: 28px 0 12px; }
+    .intro p, .note { margin: 0 0 8px; color: var(--muted); }
+    .note { color: #d8e6f7; }
+    .card.boundary { border-color: #7c5b2b; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    h3 { margin: 0 0 6px; font-size: 1.15rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.75rem;
+      background: #1e2a3b;
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #2e435d;
+    }
+    .badge.warn { color: var(--gold); border-color: #7c5b2b; background: #2d2213; }
+    .prompt { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: #1f2a3a;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.88rem;
+    }
+    button:hover { border-color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    figure {
+      margin: 0;
+      background: #0b0e14;
+      border: 1px solid #1f2836;
+      border-radius: 9px;
+      padding: 8px;
+    }
+    figcaption { font-weight: 650; font-size: 0.88rem; margin-bottom: 6px; }
+    figcaption small { display: block; font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+    video { width: 100%; aspect-ratio: 16/9; display: block; border-radius: 6px; background: #000; }
+    details {
+      margin-top: 12px;
+      background: #0d121a;
+      border: 1px solid #222d3e;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+    details img { width: 100%; margin-top: 10px; border-radius: 6px; }
+    pre {
+      overflow: auto;
+      max-height: 420px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #dbe7f7;
+      margin: 8px 0 0;
+      white-space: pre;
+    }
+    .edit { color: #ffe0a3; margin: 8px 0 0; }
+    footer { color: var(--muted); font-size: 0.85rem; padding: 8px 0 24px; }
+    @media (max-width: 720px) {
+      .wrap { padding: 16px; }
+      h1 { font-size: 1.45rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CompileVid 样例展示</h1>
+      <p class="lead">这些成片都不是视频模型直接导出的。先由 MiniMax H3 生成参考视频，再让编码模型写成可执行的 <code>scene.js</code>，最后在浏览器里按时间逐帧渲染。页面里可以同步播放参考片和代码成片。</p>
+      <nav>
+        <a href="#about">这是什么</a>
+        <a href="#phase0">第一阶段样例</a>
+        <a href="#boundary">边界探测</a>
+        <a href="#liveaction">写实反例</a>
+      </nav>
+    </header>
+
+    <section class="intro" id="about">
+      <h2>怎么看这些例子</h2>
+      <p>每条样例都是 5 秒、16:9、无声。对比时优先看三件事：构图是否接近参考视频，动作节奏是否跟上，以及代码成片是不是还能局部修改。</p>
+      <p>第一阶段里有三条对照路线：只看文字写代码、只看一张静帧写代码、看完整参考视频写代码。边界探测则专门挑流体、倒液体、细动画人物和写实转漫画这些更难的题。</p>
+      <p>三维样例多用 Three.js 和着色器；扁平角色、动画近景、回廊转漫画用的是 Canvas 2D。标题动效虽然原本允许 Canvas/SVG，实际生成结果也走了 Three.js。</p>
+    </section>
+
+    <h2 class="section-title" id="phase0">第一阶段样例</h2>
+    <div id="phase0-list"></div>
+
+    <h2 class="section-title" id="boundary">边界探测</h2>
+    <div id="boundary-list"></div>
+
+    <h2 class="section-title" id="liveaction">写实反例</h2>
+    <div id="liveaction-list"></div>
+
+    <footer>所有视频均为本地静态文件。代码成片不含外部素材，也不依赖视频模型播放。</footer>
+  </div>
+
+  <script>
+    const phase0 = [
+      {
+        id: "3d_prod_01",
+        title: "陶瓷戒指",
+        badge: "三维产品",
+        stack: "Three.js",
+        prompt: "象牙陶瓷环，侧光扫过，再扬起灰尘。",
+        videos: [
+          { src: "media/phase0/3d_prod_01/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/3d_prod_01/arm_b.mp4", label: "看完整视频写代码", note: "676 行 · 画面更接近参考" },
+          { src: "media/phase0/3d_prod_01/arm_c.mp4", label: "只看静帧写代码", note: "构图接近，节奏容易偏" },
+          { src: "media/phase0/3d_prod_01/arm_a.mp4", label: "只看文字写代码", note: "做成了另一套正面大环" },
+          { src: "media/phase0/3d_prod_01/edit.mp4", label: "局部编辑", note: "高光和灰尘推迟 0.8 秒" }
+        ],
+        comparison: "media/phase0/3d_prod_01/comparison.png",
+        code: "media/phase0/3d_prod_01/arm_b.js",
+        edit: {
+          instruction: "把侧光扫过和扬尘推迟 0.8 秒，镜头、光线气氛和最终构图保持不变。",
+          patch: "media/phase0/3d_prod_01/edit.patch"
+        }
+      },
+      {
+        id: "3d_geom_01",
+        title: "黄铜光圈",
+        badge: "三维几何",
+        stack: "Three.js",
+        prompt: "黄铜光圈打开，露出蓝色内核。",
+        videos: [
+          { src: "media/phase0/3d_geom_01/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/3d_geom_01/arm_b.mp4", label: "看完整视频写代码", note: "开合节奏跟得较紧" },
+          { src: "media/phase0/3d_geom_01/arm_c.mp4", label: "只看静帧写代码", note: "后半段容易停在半开" },
+          { src: "media/phase0/3d_geom_01/edit.mp4", label: "局部编辑", note: "内核改橙红，晚 0.6 秒再开" }
+        ],
+        comparison: "media/phase0/3d_geom_01/comparison.png",
+        code: "media/phase0/3d_geom_01/arm_b.js",
+        edit: {
+          instruction: "把内核蓝光改成橙红，并让光圈多闭合 0.6 秒再打开。",
+          patch: "media/phase0/3d_geom_01/edit.patch"
+        }
+      },
+      {
+        id: "3d_part_01",
+        title: "金色粒子",
+        badge: "三维粒子",
+        stack: "Three.js",
+        prompt: "金色微粒聚成球体，再甩出一条尾巴。",
+        videos: [
+          { src: "media/phase0/3d_part_01/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/3d_part_01/arm_b.mp4", label: "看完整视频写代码", note: "聚球和甩尾顺序接近参考" },
+          { src: "media/phase0/3d_part_01/arm_c.mp4", label: "只看静帧写代码", note: "尾巴方向和时机容易偏" },
+          { src: "media/phase0/3d_part_01/edit.mp4", label: "局部编辑", note: "金球多停 0.7 秒再甩尾" }
+        ],
+        comparison: "media/phase0/3d_part_01/comparison.png",
+        code: "media/phase0/3d_part_01/arm_b.js",
+        edit: {
+          instruction: "把甩尾推迟 0.7 秒，让金球多停一会儿，粒子数量和镜头保持不变。",
+          patch: "media/phase0/3d_part_01/edit.patch"
+        }
+      },
+      {
+        id: "3d_probe_01",
+        title: "棱镜彩虹",
+        badge: "三维光效",
+        stack: "Three.js",
+        prompt: "透明棱镜投下移动的彩虹焦散。",
+        videos: [
+          { src: "media/phase0/3d_probe_01/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/3d_probe_01/arm_b.mp4", label: "看完整视频写代码", note: "彩虹从细到宽再散开" },
+          { src: "media/phase0/3d_probe_01/arm_c.mp4", label: "只看静帧写代码", note: "后半段铺开不够" }
+        ],
+        comparison: "media/phase0/3d_probe_01/comparison.png",
+        code: "media/phase0/3d_probe_01/arm_b.js"
+      },
+      {
+        id: "mg_01",
+        title: "AFTER HOURS 标题",
+        badge: "动效排版",
+        stack: "Three.js",
+        prompt: "AFTER HOURS 从移动遮罩后组装出来。",
+        videos: [
+          { src: "media/phase0/mg_01/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/mg_01/arm_b.mp4", label: "看完整视频写代码", note: "竖向光缝和落版接近参考" },
+          { src: "media/phase0/mg_01/arm_c.mp4", label: "只看静帧写代码", note: "最终字正确，中间过程不同" }
+        ],
+        comparison: "media/phase0/mg_01/comparison.png",
+        code: "media/phase0/mg_01/arm_b.js"
+      },
+      {
+        id: "2d_02",
+        title: "红披风快递员",
+        badge: "扁平 2D",
+        stack: "Canvas 2D",
+        prompt: "扁平卡通快递员侧向跑过、急停，红披风向前过冲再落下。",
+        videos: [
+          { src: "media/phase0/2d_02/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/phase0/2d_02/arm_b.mp4", label: "看完整视频写代码", note: "奔跑、急停、披风回落" },
+          { src: "media/phase0/2d_02/arm_c.mp4", label: "只看静帧写代码", note: "站位和收势容易偏" }
+        ],
+        comparison: "media/phase0/2d_02/comparison.png",
+        code: "media/phase0/2d_02/arm_b.js"
+      }
+    ];
+
+    const boundary = [
+      {
+        id: "3d_probe_02",
+        title: "墨水缸",
+        badge: "流体边界",
+        stack: "Three.js",
+        prompt: "墨水在清水缸里卷开。",
+        note: "大轮廓和玻璃边缘还能保住，细碎墨丝开始散掉。",
+        videos: [
+          { src: "media/boundary/3d_probe_02/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/boundary/3d_probe_02/code.mp4", label: "纯代码成片", note: "478 行 · 约 17.4 KB" }
+        ],
+        comparison: "media/boundary/3d_probe_02/comparison.png",
+        code: "media/boundary/3d_probe_02/scene.js"
+      },
+      {
+        id: "3d_probe_04",
+        title: "玻璃瓶倒液",
+        badge: "液体边界",
+        stack: "Three.js",
+        prompt: "玻璃瓶倾斜，倒出一条连续液柱。",
+        note: "挂滴和液柱的动作顺序还在，玻璃和液体材质差距更明显。",
+        videos: [
+          { src: "media/boundary/3d_probe_04/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/boundary/3d_probe_04/code.mp4", label: "纯代码成片", note: "275 行 · 约 12.2 KB" }
+        ],
+        comparison: "media/boundary/3d_probe_04/comparison.png",
+        code: "media/boundary/3d_probe_04/scene.js"
+      },
+      {
+        id: "probe_anime_rich",
+        title: "动画近景旅人",
+        badge: "细动画人物",
+        stack: "Canvas 2D",
+        prompt: "红围巾旅人站在山坡上，风吹头发和围巾，眨眼，镜头慢慢推近。",
+        note: "角色、围巾和天空的大关系还在，云、发丝和光影更像程序绘制。",
+        videos: [
+          { src: "media/boundary/probe_anime_rich/h3.mp4", label: "参考视频", note: "MiniMax H3" },
+          { src: "media/boundary/probe_anime_rich/code.mp4", label: "纯代码成片", note: "322 行 · 约 15.8 KB" }
+        ],
+        comparison: "media/boundary/probe_anime_rich/comparison.png",
+        code: "media/boundary/probe_anime_rich/scene.js"
+      },
+      {
+        id: "probe_real2vec_cloister",
+        title: "回廊真人转漫画",
+        badge: "写实转风格",
+        stack: "Canvas 2D",
+        prompt: "把写实回廊奔跑镜头改画成图像小说风格：人物冲近、急停、披风扬起再落下。",
+        note: "这里不再逐像素临摹真人，而是保留动作和空间关系，改成漫画风二维动画。",
+        videos: [
+          { src: "media/boundary/probe_real2vec_cloister/h3.mp4", label: "写实参考视频", note: "MiniMax H3" },
+          { src: "media/boundary/probe_real2vec_cloister/code.mp4", label: "纯代码成片", note: "559 行 · 约 24.3 KB" }
+        ],
+        comparison: "media/boundary/probe_real2vec_cloister/comparison.png",
+        code: "media/boundary/probe_real2vec_cloister/scene.js"
+      }
+    ];
+
+    const liveaction = {
+      id: "liveaction",
+      title: "不加风格约束的写实输出",
+      badge: "边界反例",
+      prompt: "同一条红披风急停，如果 prompt 不写扁平 2D，H3 会生成中世纪回廊里的真人。",
+      note: "写实真人很难用纯代码高保真还原，所以正式实验会先把教师视频限制在代码能表达的风格里。",
+      videos: [
+        { src: "media/phase0/liveaction/h3.mp4", label: "无风格约束", note: "写实真人 + 回廊" },
+        { src: "media/phase0/2d_02/h3.mp4", label: "加上扁平 2D 约束", note: "可被代码重画的参考片" },
+        { src: "media/phase0/2d_02/arm_b.mp4", label: "对应代码成片", note: "Canvas 2D 角色动画" }
+      ]
+    };
+
+    function videoFigure(item) {
+      return `<figure>
+        <figcaption>${item.label}<small>${item.note || ""}</small></figcaption>
+        <video src="${item.src}" muted loop playsinline controls preload="metadata"></video>
+      </figure>`;
+    }
+
+    function cardHtml(item, boundaryCard = false) {
+      const videos = item.videos.map(videoFigure).join("");
+      const comparison = item.comparison
+        ? `<details><summary>查看对齐对比图（上：参考视频，下：代码成片）</summary><img src="${item.comparison}" alt="${item.title} 对比图" loading="lazy" /></details>`
+        : "";
+      const code = item.code
+        ? `<details data-src="${item.code}"><summary>查看生成的 scene.js</summary><pre>加载中…</pre></details>`
+        : "";
+      const edit = item.edit
+        ? `<details data-src="${item.edit.patch}"><summary>查看局部编辑说明和代码改动</summary><p class="edit">${item.edit.instruction}</p><pre>加载中…</pre></details>`
+        : "";
+      return `<section class="card${boundaryCard ? " boundary" : ""}" data-card="${item.id}" id="${item.id}">
+        <div class="head">
+          <div>
+            <h3>${item.title} <span class="badge${boundaryCard ? " warn" : ""}">${item.badge}</span>${item.stack ? ` <span class="badge">${item.stack}</span>` : ""}</h3>
+            <p class="prompt">${item.prompt}</p>
+            ${item.note ? `<p class="note">${item.note}</p>` : ""}
+          </div>
+          <div class="btns">
+            <button data-act="play">同步播放</button>
+            <button data-act="pause">暂停</button>
+            <button data-act="restart">重来</button>
+            <button data-act="slow">0.5 倍慢放</button>
+            <button data-act="normal">正常速度</button>
+          </div>
+        </div>
+        <div class="grid">${videos}</div>
+        ${comparison}${code}${edit}
+      </section>`;
+    }
+
+    document.getElementById("phase0-list").innerHTML = phase0.map((item) => cardHtml(item)).join("");
+    document.getElementById("boundary-list").innerHTML = boundary.map((item) => cardHtml(item, true)).join("");
+    document.getElementById("liveaction-list").innerHTML = cardHtml(liveaction, true);
+
+    function cardVideos(card) {
+      return [...card.querySelectorAll("video")];
+    }
+
+    document.body.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-act]");
+      if (!button) return;
+      const card = button.closest("[data-card]");
+      const videos = cardVideos(card);
+      const act = button.dataset.act;
+      if (act === "play") {
+        const t = videos[0]?.currentTime || 0;
+        videos.forEach((video) => {
+          if (Math.abs(video.currentTime - t) > 0.15) video.currentTime = t;
+          video.play().catch(() => {});
+        });
+      } else if (act === "pause") {
+        videos.forEach((video) => video.pause());
+      } else if (act === "restart") {
+        videos.forEach((video) => {
+          video.currentTime = 0;
+          video.play().catch(() => {});
+        });
+      } else if (act === "slow" || act === "normal") {
+        const rate = act === "slow" ? 0.5 : 1;
+        videos.forEach((video) => { video.playbackRate = rate; });
+      }
+    });
+
+    document.body.addEventListener("toggle", async (event) => {
+      const details = event.target;
+      if (!(details instanceof HTMLDetailsElement) || !details.open || !details.dataset.src) return;
+      const pre = details.querySelector("pre");
+      if (!pre || pre.dataset.loaded) return;
+      try {
+        const response = await fetch(details.dataset.src);
+        pre.textContent = await response.text();
+        pre.dataset.loaded = "1";
+      } catch (error) {
+        pre.textContent = "代码加载失败。";
+      }
+    }, true);
+  </script>
+</body>
+</html>
