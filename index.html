@@ -382,7 +382,7 @@
     document.getElementById("boundary-list").innerHTML = boundary.map((item) => cardHtml(item, true)).join("");
     document.getElementById("liveaction-list").innerHTML = cardHtml(liveaction, true);
 
-    const MEDIA_VERSION = "20261222c";
+    const MEDIA_VERSION = "20261222d";
 
     function mediaUrl(path) {
       return `${path}?v=${MEDIA_VERSION}`;
@@ -394,11 +394,19 @@
       video.src = mediaUrl(video.dataset.src);
     }
 
+    function releaseVideo(video) {
+      if (!video.getAttribute("src")) return;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+
     const videoObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) enqueueVideo(entry.target);
+        else releaseVideo(entry.target);
       });
-    }, { rootMargin: "240px 0px" });
+    }, { rootMargin: "180px 0px" });
 
     document.querySelectorAll("video[data-src]").forEach((video) => videoObserver.observe(video));
 
