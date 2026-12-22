@@ -382,7 +382,7 @@
     document.getElementById("boundary-list").innerHTML = boundary.map((item) => cardHtml(item, true)).join("");
     document.getElementById("liveaction-list").innerHTML = cardHtml(liveaction, true);
 
-    const MEDIA_VERSION = "20261222d";
+    const MEDIA_VERSION = "20261222e";
 
     function mediaUrl(path) {
       return `${path}?v=${MEDIA_VERSION}`;
@@ -401,14 +401,15 @@
       video.load();
     }
 
-    const videoObserver = new IntersectionObserver((entries) => {
+    const cardObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) enqueueVideo(entry.target);
-        else releaseVideo(entry.target);
+        const videos = [...entry.target.querySelectorAll("video")];
+        if (entry.isIntersecting) videos.forEach(enqueueVideo);
+        else videos.forEach(releaseVideo);
       });
     }, { rootMargin: "180px 0px" });
 
-    document.querySelectorAll("video[data-src]").forEach((video) => videoObserver.observe(video));
+    document.querySelectorAll("[data-card]").forEach((card) => cardObserver.observe(card));
 
     function cardVideos(card) {
       return [...card.querySelectorAll("video")];
