@@ -382,38 +382,16 @@
     document.getElementById("boundary-list").innerHTML = boundary.map((item) => cardHtml(item, true)).join("");
     document.getElementById("liveaction-list").innerHTML = cardHtml(liveaction, true);
 
-    const pendingVideos = [];
-    let activeLoads = 0;
-    const MAX_LOADS = 3;
-    const MEDIA_VERSION = "20261222b";
+    const MEDIA_VERSION = "20261222c";
 
     function mediaUrl(path) {
       return `${path}?v=${MEDIA_VERSION}`;
     }
 
-    function pumpVideoLoads() {
-      while (activeLoads < MAX_LOADS && pendingVideos.length) {
-        const video = pendingVideos.shift();
-        if (!video.dataset.src || video.getAttribute("src")) continue;
-        activeLoads += 1;
-        const done = () => {
-          video.removeEventListener("loadeddata", done);
-          video.removeEventListener("error", done);
-          activeLoads = Math.max(0, activeLoads - 1);
-          pumpVideoLoads();
-        };
-        video.addEventListener("loadedmetadata", done);
-        video.addEventListener("error", done);
-        video.preload = "metadata";
-        video.src = mediaUrl(video.dataset.src);
-      }
-    }
-
     function enqueueVideo(video) {
-      if (video.dataset.queued) return;
-      video.dataset.queued = "1";
-      pendingVideos.push(video);
-      pumpVideoLoads();
+      if (!video.dataset.src || video.getAttribute("src")) return;
+      video.preload = "metadata";
+      video.src = mediaUrl(video.dataset.src);
     }
 
     const videoObserver = new IntersectionObserver((entries) => {
