@@ -343,7 +343,7 @@
     function videoFigure(item) {
       return `<figure>
         <figcaption>${item.label}<small>${item.note || ""}</small></figcaption>
-        <video src="${item.src}" muted loop playsinline controls preload="metadata"></video>
+        <video data-src="${item.src}" muted loop playsinline controls preload="none"></video>
       </figure>`;
     }
 
@@ -382,17 +382,69 @@
     document.getElementById("boundary-list").innerHTML = boundary.map((item) => cardHtml(item, true)).join("");
     document.getElementById("liveaction-list").innerHTML = cardHtml(liveaction, true);
 
+    const pendingVideos = [];
+    let activeLoads = 0;
+    const MAX_LOADS = 3;
+
+    function pumpVideoLoads() {
+      while (activeLoads < MAX_LOADS && pendingVideos.length) {
+        const video = pendingVideos.shift();
+        if (!video.dataset.src || video.getAttribute("src")) continue;
+        activeLoads += 1;
+        const done = () => {
+          video.removeEventListener("loadeddata", done);
+          video.removeEventListener("error", done);
+          activeLoads = Math.max(0, activeLoads - 1);
+          pumpVideoLoads();
+        };
+        video.addEventListener("loadeddata", done);
+        video.addEventListener("error", done);
+        video.preload = "metadata";
+        video.src = video.dataset.src;
+      }
+    }
+
+    function enqueueVideo(video) {
+      if (video.dataset.queued) return;
+      video.dataset.queued = "1";
+      pendingVideos.push(video);
+      pumpVideoLoads();
+    }
+
+    const videoObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) enqueueVideo(entry.target);
+      });
+    }, { rootMargin: "240px 0px" });
+
+    document.querySelectorAll("video[data-src]").forEach((video) => videoObserver.observe(video));
+
     function cardVideos(card) {
       return [...card.querySelectorAll("video")];
     }
 
-    document.body.addEventListener("click", (event) => {
+    function waitForVideo(video) {
+      enqueueVideo(video);
+      if (video.readyState >= 2) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => {
+          video.removeEventListener("loadeddata", done);
+          video.removeEventListener("error", done);
+          resolve();
+        };
+        video.addEventListener("loadeddata", done);
+        video.addEventListener("error", done);
+      });
+    }
+
+    document.body.addEventListener("click", async (event) => {
       const button = event.target.closest("button[data-act]");
       if (!button) return;
       const card = button.closest("[data-card]");
       const videos = cardVideos(card);
       const act = button.dataset.act;
       if (act === "play") {
+        await Promise.all(videos.map(waitForVideo));
         const t = videos[0]?.currentTime || 0;
         videos.forEach((video) => {
           if (Math.abs(video.currentTime - t) > 0.15) video.currentTime = t;
@@ -401,6 +453,7 @@
       } else if (act === "pause") {
         videos.forEach((video) => video.pause());
       } else if (act === "restart") {
+        await Promise.all(videos.map(waitForVideo));
         videos.forEach((video) => {
           video.currentTime = 0;
           video.play().catch(() => {});
